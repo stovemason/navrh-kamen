@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Návrh kamen – náhled v202</title>
+<title>Návrh kamen – náhled v202-M1</title>
 <meta name="claude:search" content="Náhled aplikace pro návrh akumulačních kamen podle ČSN EN 15544: topeniště, tahový systém, přívod vzduchu a komín. Uživatel zadá větve tahů, materiál a komín a nechá navrhnout tahy automaticky. Formulář s nákresy a izometrií tahů.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
@@ -54,6 +54,7 @@ h1{font-size:30px;line-height:1.05;margin:0 0 4px;font-weight:800}
 <h1 style="padding-right:54px">Návrh kamen</h1>
 <p class="sub">Individuálně stavěná akumulační kamna · výpočet podle ČSN EN 15544<br><span style="font-size:.9em">Autor: Kamnářství Vojtek · Ing. Tomáš Vojtek</span></p>
 <div class="nahled"><b>Náhled v202</b> · ukládá se jen v tomto zařízení, aplikace Návrh kamen se nemění.</div>
+<div class="nahled"><b>Úprava M1</b> (21. 12. 2026, StoveMason – není součástí verze autora): tlačítko „Navrhnout automaticky“ si chybějící výkon, rozměry topeniště a rozměr čelo–čelo doplní samo a vypíše, co doplnilo; zadané hodnoty nemění.</div>
 <div class="k1 card" id="projIntro"><div class="ct">Jak aplikace funguje</div><button type="button" class="btn g" id="navB2" style="width:auto;margin:4px 0">📖 Návod k použití</button>
 <p class="hint" style="margin:4px 0 6px;font-size:14px;color:var(--ink)">1 Ztráty: u místností zadáte ztrátu, plochu S nebo rozměry; z nich vyjde potřebný výkon. 2 Palivo: doba akumulace dá množství paliva m<sub>B</sub>. 3 Topeniště, 4 Přívod vzduchu, 5 Tahy, 6 Komín: tlačítko <b>⚙ Navrhnout automaticky</b> navrhne tahy, přívod vzduchu a komín podle ČSN EN 15544, potom lze vše ručně upravit. 7 Kontrola na konci ukazuje po částech, co je splněno ✓ a co upravit ✗. Hlavní výsledky jsou stále v plovoucí paletce Σ Souhrn, chyby v paletce Nevyšlo. Hodnoty zvolené kamnářem jsou směrodatné. Všechny karty jsou v plovoucím menu ☰ vpravo nahoře.</p>
 <div class="fbar" style="flex-wrap:wrap;gap:6px"><select id="pjNewSel" class="btn" aria-label="Nový projekt" style="width:auto;appearance:auto;-webkit-appearance:menulist-button"><option value="">Nový projekt…</option><option value="pjNew">Prázdný – vše na výchozí hodnoty</option><option value="pjEdit">Ze stávajícího – vymaže jen kartu Projekt</option></select><button id="pjNew" type="button" hidden></button><button id="pjEdit" type="button" hidden></button><button class="btn g" id="pjOpen" type="button" style="width:auto">Otevřít projekt…</button><button class="btn g" id="pjSave" type="button" style="width:auto">Uložit projekt</button><button class="btn g" id="tpRe" type="button" style="width:auto" hidden>📂 Načíst testovací projekt</button><input type="file" id="pjFile" accept=".json,application/json" hidden></div>
@@ -1018,7 +1019,34 @@ const coreTop=()=>{const G=geo3d();if(!G||!G.B||!G.B.length)return null;return M
 const layers=()=>{const G=geo3d();if(!G||!G.B)return 0;return new Set(G.B.filter(b=>b.k!=="spoj"&&b.k!=="pad").map(b=>Math.round(b.ilo[2]))).size};
 let AUPROP=null;
 /* v196: automatika musí vždy dojít k řešení, nebo dát konkrétní doporučení (autor 15. 12.) – 1) komín do 7,5 m nestačí → vyšší komín (do 12 m) a návrh se použije; 2) pevný průřez nevyjde → spočte se, co vyjde s volným průřezem, a doporučí se (kamnářovu volbu nemění) */
-function autoSolve(mode){const snap0=JSON.stringify(ST),kA=vbKA()&&!lkOn("kom"),NF=()=>typeof AUMSG==="string"&&/^✗ Řešení v mezích normy nenalezeno/.test(AUMSG);autoSolve0(mode);if(!NF())return;
+/* v202-M1 (úprava mimo autora – StoveMason, 21. 12. 2026): tlačítko „Navrhnout automaticky“ si chybějící vstupy doplní samo (výkon z dávky, rozměry topeniště, rozměr čelo–čelo 1. větve) a vypíše, co doplnilo; když doplnit nejde, řekne přesně, které pole chybí. Zadané hodnoty nemění. Původní autoSolve autora je beze změny pod jménem autoSolveA. */
+const AUF={q:1.25,k:1.1,Hc:180};
+function auPn(){const k=k1calc();if(k.mB)return null;const own=num(ST.mb),tn=num(ST.tn);
+ if(!k.Pn&&own&&tn&&!lkF("pn")){const P=Math.round(own*kB()/tn*100)/100;ST.pn=String(P).replace(".",",");return {txt:`výkon P<sub>n</sub> ${fmt2(P)} kW – dopočten ze zadané dávky ${fmt1(own)} kg a doby akumulace ${fmt1(tn)} h (rov. 1)`}}
+ return {err:!k.Pn?"pn":"tn"}}
+function auFire(){const m=k1calc().mB,a0=num(ST.a),b0=num(ST.b);if(!m||(a0&&b0))return null;
+ if((!a0&&lkF("ka"))||(!b0&&lkF("kb")))return {err:"lock"};
+ const O=900*m,Amin=100*m,Hmin=25+m,At=AUF.k*Amin,S=x=>String(Math.round(x*10)/10).replace(".",","),hx=hoxFX(ST.dvr),dj=num(ST.dj??XD.dj)||0,hU=num(ST.h),dH=hoxH(ST.dvr),Dd=num(ST.dvD??XD.dvD);
+ let bLo=23,bHi=1e9;if(hx){if(hx[5])bLo=Math.max(bLo,hx[5]+1);if(hx[7])bHi=hx[7]-2*dj}
+ const pick=(door,keepH)=>{let best=null;for(let b=b0||23;b<=(b0||150);b+=0.5){if(door&&!b0&&(b<bLo-1e-9||b>bHi+1e-9))continue;for(let a=a0||23;a<=(a0||150);a+=0.5){const A=a*b,U=2*(a+b),Hn=(O-2*A)/U,w=Math.min(a,b);if(A<Amin-1e-9||Hn<Hmin-1e-9||w<23-1e-9||Math.max(a,b)/w>2+1e-9)continue;if(keepH&&hU&&(Math.abs(hU-Hn)>0.05*Hn+0.05||hU<Hmin-0.05))continue;const H=keepH&&hU?hU:Math.max(Hn,Hmin),c=Math.abs(A/At-1)+0.5*Math.abs(Math.log(a/b/AUF.q))+(dH&&Dd&&Dd+dH+5>H+1e-9?5:0);if(!best||c<best.c-1e-12)best={a,b,c,Hn}}}return best};
+ const hLk=lkF("kh"),two=d=>{let r=pick(d,true),cl=false;if((!r||r.c>0.3)&&!(r&&hLk)){const r2=pick(d,false);if(r2&&(!r||r2.c<r.c-0.05)){r=r2;cl=!!hU}}return r&&{r,cl}};
+ let dr=true,t=two(true);if(!t){dr=false;t=two(false)}if(!t)return {err:"fit"};const r=t.r;let hCl=t.cl;
+ if(!a0)ST.a=S(r.a);if(!b0)ST.b=S(r.b);if(hCl&&!hLk)ST.h="";else hCl=false;
+ return {txt:`topeniště ${a0?"":"a "+S(r.a)+" cm"}${a0||b0?"":", "}${b0?"":"b "+S(r.b)+" cm"} (půdorys ${fmt0(r.a*r.b)} cm², norma nejméně ${fmt0(Amin)} cm²${hx&&dr&&!b0?"; šířka sedí na zvolená dvířka":""})${hCl?`, výška H<sub>BR</sub> = vypočtená ${fmt1(Math.max(r.Hn,Hmin))} cm`:""}${hx&&!dr?" – zvolená dvířka k němu nesedí, zkontrolujte":""}`}}
+function autoSolve(mode){const s0=JSON.stringify(ST),did=[],B=(id,t)=>`<button type="button" data-bpg="${id}" style="display:inline;width:auto;padding:2px 6px;margin:2px">${t} →</button>`,
+  say=()=>msg("Automatické řešení: "+String(AUMSG||"").replace(/<button[^]*?<\/button>/g,"").replace(/<[^>]+>/g,"").trim()),
+  fin=()=>{if(!did.length)return;AUNDO=s0;AUMSG=String(AUMSG||"")+` <b>Automaticky doplněno</b> (v zadání chybělo; můžete přepsat nebo vrátit): ${did.join("; ")}.`;drawSegs();k1();k2();k4();saveST();say();badPal()},
+  stop=t=>{AUPROP=null;AUMSG="✗ "+t;if(did.length)fin();else{say();badPal()}};
+ {const p=auPn();if(p&&p.err)return stop(p.err==="tn"?`chybí doba akumulace t<sub>n</sub> – bez ní nelze určit dávku paliva. Zadejte ji v kroku 2. ${B("tn","Doba akumulace")}`:`chybí výkon kamen – bez něj nelze určit dávku paliva, topeniště ani tahy. Zadejte jmenovitý výkon P<sub>n</sub> v kroku 2, nebo tepelné ztráty místností v kroku 1. ${B("pn","Výkon P<sub>n</sub>")} ${B("iZtr","Místnosti – ztráty")}`);if(p)did.push(p.txt)}
+ if(!vlOn()){const f=auFire();if(f&&f.err)return stop(f.err==="lock"?`topeniště je zamčené a nemá zadané rozměry a, b – odemkněte kartu Topeniště, nebo rozměry zadejte. ${B("ka","Topeniště – délka a")}`:`k zadanému rozměru topeniště nejde druhý rozměr podle normy dopočítat (plocha půdorysu, poměr stran 1–2, nejméně 23 cm) – upravte rozměry a, b v kroku 3. ${B("ka","Délka a")} ${B("kb","Šířka b")}`);if(f)did.push(f.txt)}
+ const man=(ST.segs||[]).some((g,i)=>i>0&&(num(g.L)||num(g.Lo)));
+ if(!num(ST.sysW)&&!man&&!lkF("sysW")&&!lkOn("tah")){const m=k1calc().mB||0,Hl=num(ST.qHmax)||AUF.Hc,sP=JSON.stringify(ST),W0=Math.min(260,Math.max(80,Math.ceil((60+5.4*m)/10)*10)),R=[];let c=null;
+  for(let i=0;i<4&&!c;i++){ST=JSON.parse(sP);ST.sysW=String(W0+20*i);autoSolveA(mode);const ok=typeof AUMSG==="string"&&AUMSG[0]==="✓",r={W:W0+20*i,ok,top:ok?coreTop():null,st:JSON.stringify(ST),m:AUMSG,p:AUPROP};R.push(r);if(ok&&r.top!=null&&r.top<=Hl+0.05)c=r}
+  if(!c){c=R.filter(r=>r.ok&&r.top!=null).sort((x,y)=>x.top-y.top)[0]||R[0];if(c!==R[R.length-1]){ST=JSON.parse(c.st);AUMSG=c.m;AUPROP=c.p}}
+  did.push(`rozměr čelo–čelo 1. větve ${c.W} cm – zvolen tak, aby jádro nepřesáhlo ${fmt0(Hl)} cm nad podlahou${c.ok&&c.top>Hl+0.05?` (nepodařilo se – jádro vyjde ${fmt0(c.top)} cm; zvětšete rozměr nebo přidejte větev)`:""}`);fin();return}
+ autoSolveA(mode);fin()}
+
+function autoSolveA(mode){const snap0=JSON.stringify(ST),kA=vbKA()&&!lkOn("kom"),NF=()=>typeof AUMSG==="string"&&/^✗ Řešení v mezích normy nenalezeno/.test(AUMSG);autoSolve0(mode);if(!NF())return;
  {const E0=qEval();if(E0&&E0.ok){AUMSG=`✓ Současný návrh splňuje všechny podmínky ČSN EN 15544 (η ${fmt1(E0.eta)} %, tlaková podmínka ${fmt1(E0.c.draft)} / ${fmt1(E0.c.losses)} Pa) – automatika v zadaných mezích lepší řešení nenašla, návrh zůstal.`;badPal();return}}
  const hk0=ST.vbHkMax,fail0=AUMSG,S1=x=>String(Math.round(x*10)/10).replace(".",",");let rec="";
  if(kA&&!(num(hk0)>=12)){const tryH=h=>{ST=JSON.parse(snap0);ST.vbHkMax=String(h).replace(".",",");autoSolve0(mode);ST.vbHkMax=hk0;return !NF()&&AUMSG[0]==="✓"};/* nejnižší komín, se kterým to vyjde (po 0,5 m) */let lo=num(hk0)||hkStd(),hi=12;if(tryH(hi)){while(hi-lo>0.51){const m=Math.round((lo+hi)/2*2)/2;if(m<=lo||m>=hi)break;if(tryH(m))hi=m;else lo=m}tryH(hi)}if(!NF()&&AUMSG[0]==="✓"){const H=num(ST.cHt);AUMSG=`✓ Komín do ${fmt1(num(hk0)||hkStd())} m nestačil – automatika navrhla vyšší komín${mode==="tahy"?" (pro kontrolu, komín se v „jen tahy“ nemění)":""}: Ø ${ST.cD} mm, výška ${H?fmt1(H):"–"} m. `+AUMSG.slice(2);AUNDO=snap0;k1();k2();k4();saveST();badPal();return}ST=JSON.parse(snap0)}
